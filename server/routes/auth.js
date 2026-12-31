@@ -24,6 +24,40 @@ const NICKNAME_MAX = 15;
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 
+// 1분 안에 다시 요청했으면 false를 돌려줌
+async function sendCode(email, title) {
+  const recent = await connection.execute(
+    `SELECT COUNT(*) AS CNT FROM EMAIL_VERIFY
+      WHERE EMAIL = :email AND CREATED_AT > SYSDATE - 1/1440`,
+    { email }
+  );
+  if (recent.rows[0].CNT > 0) return false;
+
+  const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+  const codeHash = await bcrypt.hash(code, 10);
+
+  await connection.execute(
+    `MERGE INTO EMAIL_VERIFY v
+     USING (SELECT :email AS email FROM dual) s
+        ON (v.email = s.email)
+      WHEN MATCHED THEN UPDATE SET
+           code_hash = :codeHash, expires_at = SYSDATE + 5/1440,
+           fail_count = 0, verified_at = NULL, created_at = SYSDATE
+      WHEN NOT MATCHED THEN INSERT (email, code_hash, expires_at)
+           VALUES (:email, :codeHash, SYSDATE + 5/1440)`,
+    { email, codeHash },
+    { autoCommit: true }
+  );
+
+  await sendMail(
+    email,
+    `[Promptune] ${title}`,
+    `인증번호: ${code}\n\n5분 안에 입력해 주세요.\n직접 요청하지 않았다면 이 메일은 무시해 주세요.`
+  );
+  return true;
+}
+
+
 
 // 없는 이메일로 로그인할 때도 비밀번호 비교를 한 번 하려고 만든 가짜 해시
 // (비교를 건너뛰면 응답이 빨라져서, 걸린 시간으로 가입 여부를 알아낼 수 있음)
@@ -227,40 +261,10 @@ router.post('/email/send', mailLimiter, async (req, res) => {
       return res.status(409).json({ success: false, message: "이미 가입된 이메일이에요." });
     }
 
-    // 같은 이메일로 1분 안에 다시 요청하면 막음
-    const recent = await connection.execute(
-      `SELECT COUNT(*) AS CNT FROM EMAIL_VERIFY
-        WHERE EMAIL = :email AND CREATED_AT > SYSDATE - 1/1440`,
-      { email }
-    );
-    if (recent.rows[0].CNT > 0) {
+    const sent = await sendCode(email, "이메일 인증번호");
+    if (!sent) {
       return res.status(429).json({ success: false, message: "1분 뒤에 다시 받을 수 있어요." });
     }
-
-    // 6자리 번호 만듦 (000000~999999), Math.random보다 예측하기 어려운 crypto 씀
-    const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
-    // 번호는 그대로 저장하지 않고 해시해서 저장함
-    const codeHash = await bcrypt.hash(code, 10);
-
-    // 이 이메일 줄이 있으면 새 번호로 덮어쓰고, 없으면 새로 넣음 (MERGE)
-    await connection.execute(
-      `MERGE INTO EMAIL_VERIFY v
-       USING (SELECT :email AS email FROM dual) s
-          ON (v.email = s.email)
-        WHEN MATCHED THEN UPDATE SET
-             code_hash = :codeHash, expires_at = SYSDATE + 5/1440,
-             fail_count = 0, verified_at = NULL, created_at = SYSDATE
-        WHEN NOT MATCHED THEN INSERT (email, code_hash, expires_at)
-             VALUES (:email, :codeHash, SYSDATE + 5/1440)`,
-      { email, codeHash },
-      { autoCommit: true }
-    );
-
-    await sendMail(
-      email,
-      "[Promptune] 이메일 인증번호",
-      `인증번호: ${code}\n\n5분 안에 입력해 주세요.\n직접 요청하지 않았다면 이 메일은 무시해 주세요.`
-    );
     res.json({ success: true, message: "인증번호를 보냈어요. 메일함을 확인해 주세요." });
   } catch (error) {
     console.error('인증 메일 에러', error);
@@ -322,6 +326,93 @@ router.post('/email/verify', authLimiter, async (req, res) => {
     res.json({ success: true, message: "이메일 인증이 끝났어요!", emailToken });
   } catch (error) {
     console.error('인증번호 확인 에러', error);
+    res.status(500).json({ success: false, message: "서버 오류가 났어요." });
+  }
+});
+
+// 비밀번호찾기 번호 보내기
+router.post('/password/send', mailLimiter, async (req, res) => {
+  const email = (req.body.email || "").trim().toLowerCase();
+  const answer = { success: true, message: "가입된 이메일이면 인증번호를 보냈어요. 메일함을 확인해 주세요." };
+
+  if (!EMAIL_RULE.test(email) || email.length > 100) {
+    return res.status(400).json({ success: false, message: "이메일 형식을 확인해 주세요." });
+  }
+
+  try {
+    // 이메일 회원이고, 탈퇴 안 한 사람한테만 실제로 보냄 (구글 회원은 비밀번호가 없음)
+    const result = await connection.execute(
+      `SELECT COUNT(*) AS CNT FROM MEMBER
+        WHERE EMAIL = :email AND PROVIDER = 'LOCAL' AND DELETED_AT IS NULL`,
+      { email }
+    );
+    if (result.rows[0].CNT > 0) {
+      const sent = await sendCode(email, "비밀번호 재설정 인증번호");
+      if (!sent) console.log('비밀번호 찾기: 1분 안에 다시 요청해서 안 보냈음', email);
+    } else {
+      console.log('비밀번호 찾기: 이메일 회원이 아니라서 안 보냈음', email);
+    }
+    res.json(answer);
+  } catch (error) {
+    console.error('비밀번호 찾기 메일 에러', error);
+    res.status(500).json({ success: false, message: "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요." });
+  }
+});
+
+// 비밀번호 재설정
+router.post('/password/reset', authLimiter, async (req, res) => {
+  const email = (req.body.email || "").trim().toLowerCase();
+  const code = (req.body.code || "").trim();
+  const newPassword = req.body.newPassword || "";
+
+  if (!PASSWORD_RULE.test(newPassword)) {
+    return res.status(400).json({ success: false, message: "비밀번호는 영문과 숫자를 섞어 8자 이상으로 해 주세요." });
+  }
+
+  try {
+    const result = await connection.execute(
+      `SELECT CODE_HASH, FAIL_COUNT,
+              CASE WHEN EXPIRES_AT < SYSDATE THEN 'Y' ELSE 'N' END AS EXPIRED
+         FROM EMAIL_VERIFY
+        WHERE EMAIL = :email`,
+      { email }
+    );
+    const row = result.rows[0];
+
+    // 번호가 없거나, 시간이 지났거나, 5번 틀렸으면 막음
+    if (!row || row.EXPIRED === 'Y') {
+      return res.status(400).json({ success: false, message: "인증번호를 다시 받아 주세요." });
+    }
+    if (row.FAIL_COUNT >= 5) {
+      return res.status(429).json({ success: false, message: "5번 틀렸어요. 인증번호를 다시 받아 주세요." });
+    }
+
+    const match = await bcrypt.compare(code, row.CODE_HASH);
+    if (!match) {
+      await connection.execute(
+        `UPDATE EMAIL_VERIFY SET FAIL_COUNT = FAIL_COUNT + 1 WHERE EMAIL = :email`,
+        { email },
+        { autoCommit: true }
+      );
+      const left = 5 - (row.FAIL_COUNT + 1);
+      return res.status(400).json({ success: false, message: `인증번호가 맞지 않아요. (남은 횟수 ${left}번)` });
+    }
+
+    const hashPwd = await bcrypt.hash(newPassword, Number(process.env.HASH_ROUND));
+    await connection.execute(
+      `UPDATE MEMBER SET PASSWORD = :hashPwd, UPDATED_AT = SYSDATE
+        WHERE EMAIL = :email AND PROVIDER = 'LOCAL' AND DELETED_AT IS NULL`,
+      { hashPwd, email }
+    );
+
+    await connection.execute(
+      `DELETE FROM EMAIL_VERIFY WHERE EMAIL = :email`,
+      { email },
+      { autoCommit: true }
+    );
+    res.json({ success: true, message: "비밀번호를 바꿨어요. 새 비밀번호로 로그인해 주세요." });
+  } catch (error) {
+    console.error('비밀번호 재설정 에러', error);
     res.status(500).json({ success: false, message: "서버 오류가 났어요." });
   }
 });

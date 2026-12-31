@@ -13,11 +13,12 @@ import RightPanel from './components/RightPanel';
 import PlayerBar from './components/PlayerBar';
 import SocialJoinPage from './pages/SocialJoinPage';
 import MyPage from './pages/MyPage';
+import FindPasswordPage from './pages/FindPasswordPage';
 
 function App() {
   const location = useLocation();
   const navigate = useNavigate();
-  const isAuthPage = ['/', '/join', '/social-join'].includes(location.pathname);
+  const isAuthPage = ['/', '/join', '/social-join'].includes(location.pathname) || location.pathname === '/find-password';
   const token = localStorage.getItem('token');
 
   // 다크/라이트 모드: 고른 값을 localStorage에 저장해서 새로고침해도 유지
@@ -88,6 +89,7 @@ function App() {
             <Route path="/" element={<LoginPage />} />
             <Route path="/join" element={<JoinPage />} />
             <Route path="/social-join" element={<SocialJoinPage />} />
+            <Route path="/find-password" element={<FindPasswordPage />} />
           </Routes>
         </Box>
       </ThemeProvider>

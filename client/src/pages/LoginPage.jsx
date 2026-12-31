@@ -80,6 +80,10 @@ function LoginPage() {
               locale="ko"
             />
           </Box>
+          
+          <Typography variant="body2" textAlign="center">
+            <Link component={RouterLink} to="/find-password">비밀번호를 잊으셨나요?</Link>
+          </Typography>
 
           <Typography variant="body2" textAlign="center">
             아직 회원이 아니신가요?{' '}
