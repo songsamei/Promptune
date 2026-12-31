@@ -1,6 +1,9 @@
 const express = require('express');
 const router = express.Router();
 const auth = require("../middleware/jwt");
+const bcrypt = require("bcrypt");
+const { authLimiter } = require('../middleware/rate-limit');
+const { autoCommit } = require('oracledb');
 
 let connection;
 router.setConnection = (conn) => {
@@ -37,9 +40,104 @@ router.get('/me', auth, async (req, res) => {
   }
 });
 
-// 추천 창작자  GET /member/recommend   (헤더에 토큰 필요)
-// 곡을 올린 사람 중에서 나와 내가 이미 팔로우한 사람을 빼고, 팔로워가 많은 순서로 3명
-// GENRES: 그 사람이 올린 곡의 장르를 "로파이·EDM" 처럼 이어 붙인 글자
+
+router.put('/me', auth, async (req, res) => {
+  const nickname = (req.body.nickname || "").trim();
+  const bio = (req.body.bio || "").trim();
+  const { emailPublic, emailNotify } = req.body;
+
+  // 서버에서도 한 번 더 검사함 (화면은 우회할 수 있어서)
+  if (nickname.length === 0 || nickname.length > 15) {
+    return res.status(400).json({ success: false, message: "닉네임은 1~15자로 해 주세요." });
+  }
+  if (bio.length > 150) {
+    return res.status(400).json({ success: false, message: "소개글은 150자까지 쓸 수 있어요." });
+  }
+  if (!['Y', 'N'].includes(emailPublic) || !['Y', 'N'].includes(emailNotify)) {
+    return res.status(400).json({ success: false, message: "설정 값이 올바르지 않아요." });
+  }
+
+  try {
+    await connection.execute(
+      `UPDATE MEMBER
+          SET NICKNAME = :nickname, BIO = :bio,
+              EMAIL_PUBLIC = :emailPublic, EMAIL_NOTIFY = :emailNotify,
+              UPDATED_AT = SYSDATE
+        WHERE MEMBER_ID = :memberId`,
+      // 바꿀 회원 번호는 body가 아니라 토큰에서 꺼냄 (남의 정보를 못 바꾸게)
+      { nickname, bio: bio || null, emailPublic, emailNotify, memberId: req.user.memberId },
+      { autoCommit: true }
+    );
+    res.json({ success: true, message: "프로필을 저장했어요." });
+  } catch (error) {
+    // 닉네임이 다른 사람과 겹칠 때 (UNIQUE 제약)
+    if (error.errorNum === 1) {
+      return res.status(409).json({ success: false, message: "이미 쓰는 닉네임이에요." });
+    }
+    console.error('프로필 수정 에러', error);
+    res.status(500).json({ success: false, message: "서버 오류가 났어요." });
+  }
+});
+
+router.delete('/me', auth, authLimiter, async (req, res) => {
+  const memberId = req.user.memberId;
+
+  try {
+    const result = await connection.execute(
+      `
+      SELECT PASSWORD, PROVIDER FROM MEMBER WHERE MEMBER_ID =
+      :memberId AND DELETED_AT IS NULL`, { memberId }
+    );
+    const member = result.rows[0];
+    if (!member) {
+      return res.status(404).json({
+        success: false,
+        message: "회원 정보를 찾을 수 없어요."
+      });
+    }
+    if (member.PROVIDER === 'LOCAL') {
+      const match = await bcrypt.compare(req.body.password || "", member.PASSWORD || "");
+      if (!match) {
+        return res.status(401).json({
+          success: false,
+          message: "비밀번호가 맞지 않아요."
+        });
+      }
+    }else if (req.body.confirmText !== '탈퇴'){
+      return res.status(400).json({
+        success : false,
+        message : "확인 칸에 '탈퇴'라고 입력해 주세요."
+      });
+    }
+
+    // 개인정보 지우고 탈퇴표시 (같은 이멜아디로 가입할수있게바꿔둠)
+    await connection.execute(
+      `
+      UPDATE MEMBER
+      SET EMAIL = 'deleted_' || MEMBER_ID || '@deleted.local',
+      HANDLE = 'deleted_' || MEMBER_ID,
+      NICKNAME = '탈퇴회원' || MEMBER_ID,
+      PASSWORD = NULL, PROVIDER_ID = NULL,
+      PROFILE_IMG = NULL, BIO = NULL,
+      DELETED_AT = SYSDATE
+      WHERE MEMBER_ID = :memberId
+      `,
+      { memberId },
+      { autoCommit:true }
+    );
+    res.json({
+      success : true,
+      message : "탈퇴 되었습니다. 그동안 고마웠어요."
+    })
+  } catch (error) {
+    console.error('회원탈퇴 에러', error);
+    res.status(500).json({
+      success: false,
+      message: "서버 오류가 났어요."
+    });
+  }
+});
+
 router.get('/recommend', auth, async (req, res) => {
   try {
     const result = await connection.execute(
