@@ -1,5 +1,3 @@
-/* 사이트 전체에 한 번만 쓰는 설정
-   색, 버튼·카드 모양은 theme.js에서, 화면마다 다른 모양은 각 파일의 sx에서 정해요. */
 
 html {
   scroll-behavior: smooth;

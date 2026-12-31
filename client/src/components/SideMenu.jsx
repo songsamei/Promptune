@@ -12,8 +12,8 @@ import PersonOutlineIcon from '@mui/icons-material/PersonOutline';
 import LogoutIcon from '@mui/icons-material/Logout';
 import { fileUrl, avatarColor, TOP_BAR_HEIGHT, PLAYER_HEIGHT } from '../utils';
 
-// 왼쪽 메뉴 = "내 것" 메뉴. 둘러보기(피드, 뮤직, 차트 등)는 위 바에만 있어요.
-// 아직 만들지 않은 화면은 "곧 만들 화면" 안내로 이어져요.
+// 왼쪽 메뉴 = "내 것" 메뉴. 둘러보기(피드, 뮤직, 차트 등)는 위 바에만 있음.
+// 아직 만들지 않은 화면은 "곧 만들 화면" 안내로 이어짐.
 const sections = [
   {
     title: '내 라이브러리',

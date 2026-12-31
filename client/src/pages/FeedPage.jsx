@@ -23,7 +23,7 @@ function PostSkeleton() {
   );
 }
 
-// 게시글 줄에서 플레이어가 쓰는 곡 정보만 뽑는다
+// 게시글 줄에서 플레이어가 쓰는 곡 정보만 뽑음
 function toSong(post) {
   return {
     SONG_ID: post.SONG_ID,
@@ -36,7 +36,7 @@ function toSong(post) {
 }
 
 // 홈 피드: 팔로잉/추천 탭 + 글쓰기 + 게시글 목록(무한 스크롤)
-// feedVersion: 오른쪽에서 팔로우를 바꾸면 숫자가 올라가고, 그때 피드를 새로 불러온다
+// feedVersion: 오른쪽에서 팔로우를 바꾸면 숫자가 올라가고, 그때 피드를 새로 불러옴
 function FeedPage({ me, currentSong, onPlay, feedVersion }) {
   const [tab, setTab] = useState('following');
   const [posts, setPosts] = useState([]);
@@ -66,7 +66,7 @@ function FeedPage({ me, currentSong, onPlay, feedVersion }) {
     reset();
   };
 
-  // 팔로우가 바뀌면 다시 불러오기 (처음 화면이 열릴 때는 빼고)
+  // 팔로우가 바뀌면 다시 불러옴 (처음 화면이 열릴 때는 빼고)
   const firstRef = useRef(true);
   useEffect(() => {
     if (firstRef.current) { firstRef.current = false; return; }

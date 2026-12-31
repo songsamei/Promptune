@@ -8,8 +8,8 @@ router.setConnection = (conn) => {
 };
 
 // 홈 피드 곡 목록  GET /song?page=1&size=10
-// 하트 수, 재생 수는 SONG 테이블 숫자 대신 SONG_LIKE, PLAY_HISTORY를 GROUP BY로 세요.
-// 무한 스크롤: 화면이 page를 1, 2, 3... 올리며 계속 부르고, hasMore가 false면 멈춰요.
+// 하트 수, 재생 수는 SONG 테이블 숫자 대신 SONG_LIKE, PLAY_HISTORY를 GROUP BY로
+// 무한 스크롤: 화면이 page를 1, 2, 3... 올리며 계속 부르고, hasMore가 false면 멈춤.
 router.get("/", async (req, res) => {
   const page = Math.max(Number(req.query.page) || 1, 1);
   const size = Math.min(Math.max(Number(req.query.size) || 10, 1), 30);
@@ -45,7 +45,7 @@ router.get("/", async (req, res) => {
           AND S.VISIBILITY = 'PUBLIC'
         ORDER BY S.CREATED_AT DESC, S.SONG_ID DESC
         OFFSET :startRow ROWS FETCH NEXT :pageSize ROWS ONLY`,
-      { startRow: offset, pageSize: size }  // OFFSET·SIZE는 Oracle 예약어라 바인드 이름으로 못 써요
+      { startRow: offset, pageSize: size }
     );
 
     res.json({
@@ -61,7 +61,7 @@ router.get("/", async (req, res) => {
 });
 
 // 이번 주 차트 TOP 5  GET /song/chart
-// 최근 7일 동안 IS_COUNTED = 'Y' (30초 이상 들은) 재생만 셉니다.
+// 최근 7일 동안 IS_COUNTED = 'Y' (30초 이상 들은) 재생만 샘.
 router.get("/chart", async (req, res) => {
   try {
     const result = await connection.execute(
@@ -130,7 +130,7 @@ router.post("/:songId/play", auth, async (req, res) => {
   }
 });
 
-// 곡 하트 상태  GET /song/:songId/like   (헤더에 토큰 필요)  플레이어의 하트에 써요
+// 곡 하트 상태  GET /song/:songId/like   (헤더에 토큰 필요)  플레이어의 하트
 router.get("/:songId/like", auth, async (req, res) => {
   try {
     const result = await connection.execute(

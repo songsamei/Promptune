@@ -21,7 +21,7 @@ function Composer({ me, onPosted }) {
   const submit = () => {
     if (!content.trim() && !image) return;
 
-    // 사진을 같이 보내려면 JSON 대신 FormData를 써요 (서버는 multer로 받음)
+    // 사진을 같이 보내려면 JSON 대신 FormData (서버는 multer로 받음)
     const formData = new FormData();
     formData.append('content', content);
     if (image) formData.append('image', image);

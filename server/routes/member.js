@@ -1,5 +1,3 @@
-// 회원 정보 API: 내 정보, 추천 창작자, 팔로우
-// (회원가입·로그인은 routes/auth.js)
 const express = require('express');
 const router = express.Router();
 const auth = require("../middleware/jwt");
@@ -9,8 +7,6 @@ router.setConnection = (conn) => {
   connection = conn;
 };
 
-// 내 정보  GET /member/me   (헤더에 토큰 필요)
-// 팔로워·팔로잉·곡 수, 안 읽은 메시지·알림 수는 따로 저장하지 않고 그때그때 COUNT 해요.
 router.get('/me', auth, async (req, res) => {
   try {
     const result = await connection.execute(

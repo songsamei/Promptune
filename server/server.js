@@ -34,7 +34,7 @@ async function startServer() {
   songRouter.setConnection(connection);
   postRouter.setConnection(connection);
 
-  // 라우팅 (기능별로 파일을 나눴어요)
+  // 라우팅
   app.use("/auth", authRouter);       // 회원가입, 로그인
   app.use("/member", memberRouter);   // 내 정보, 추천 창작자, 팔로우
   app.use("/post", postRouter);       // 게시글 피드, 글쓰기, 하트

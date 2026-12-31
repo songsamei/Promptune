@@ -7,7 +7,6 @@ import { useNavigate, useLocation } from 'react-router';
 import Logo from './Logo';
 import { TOP_BAR_HEIGHT } from '../utils';
 
-// 위 바 = "둘러보기" 메뉴. 내 것(내 음악, 메시지, 알림 등)은 왼쪽 메뉴에만 있어요.
 const tabs = [
   { label: '피드', path: '/feed' },
   { label: '뮤직', path: '/music' },
@@ -32,7 +31,6 @@ function TopBar({ mode, onToggleMode }) {
           <Logo height={34} />
         </Box>
 
-        {/* 둘러보기 탭: 고른 탭 뒤에 보라색 알약 모양이 깔려요 */}
         <Tabs value={currentTab} onChange={(e, path) => navigate(path)}
           sx={{ display: { xs: 'none', lg: 'flex' }, minHeight: 40,
             '& .MuiTabs-indicator': { height: '100%', borderRadius: 999, bgcolor: 'custom.subtle' },

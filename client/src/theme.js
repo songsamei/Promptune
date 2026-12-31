@@ -1,6 +1,5 @@
 import { createTheme, alpha } from '@mui/material';
 
-// Promptune 색 (Figma 디자인 가이드의 Electric Purple)
 // 라이트 모드 버튼은 글자가 잘 보이게 #6A47F5, 다크 모드 버튼은 #9B85FF
 export const BRAND = '#7C5CFF';
 export const ACCENT = '#FF4D8D';
@@ -22,7 +21,6 @@ export function makeTheme(mode) {
         ? { primary: '#F4F3F8', secondary: '#B4B2C5', disabled: '#6E6C80' }
         : { primary: '#1B1A24', secondary: '#6B6880', disabled: '#A9A7B8' },
       divider: border,
-      // 직접 만든 색: sx에서 bgcolor: 'custom.surface2' 처럼 써요
       custom: dark
         ? { surface2: '#22222B', subtle: '#2A2340', link: '#9B85FF', hover: '#1E1E27' }
         : { surface2: '#F3F2F8', subtle: '#EFEBFF', link: '#6A47F5', hover: '#F7F6FB' },
@@ -35,7 +33,7 @@ export function makeTheme(mode) {
       button: { fontWeight: 700, textTransform: 'none' },
       body1: { fontSize: 15 },
     },
-    // 컴포넌트마다 기본 모양을 한 번에 정해 둔다 (화면 코드에서 sx를 덜 써도 돼요)
+    // 컴포넌트마다 기본 모양을 한 번에 정해 둠
     components: {
       MuiCssBaseline: {
         styleOverrides: {

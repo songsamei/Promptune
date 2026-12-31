@@ -23,14 +23,12 @@ const upload = multer({
 // 홈 피드  GET /post?tab=following&page=1&size=5   (헤더에 토큰 필요)
 // tab=following : 내가 팔로우한 사람 + 내 글, 최신순
 // tab=recommend : 모든 공개 글, 하트 많은 순
-// 게시글에 붙은 곡·플레이리스트·인용한 글, 하트·댓글·재생·리믹스 수를 JOIN과 GROUP BY로 한 번에 가져와요.
 router.get("/", auth, async (req, res) => {
   const memberId = req.user.memberId;
   const tab = req.query.tab === "recommend" ? "recommend" : "following";
   const page = Math.max(Number(req.query.page) || 1, 1);
   const size = Math.min(Math.max(Number(req.query.size) || 5, 1), 30);
 
-  // 탭에 따라 바뀌는 부분 (사용자 입력이 아니라 정해진 글자라서 이어 붙여도 안전해요)
   const tabWhere = tab === "following"
     ? `AND (P.MEMBER_ID = :memberId
             OR P.MEMBER_ID IN (SELECT FOLLOWING_ID FROM FOLLOW WHERE FOLLOWER_ID = :memberId))`
@@ -106,7 +104,7 @@ router.get("/", auth, async (req, res) => {
 
 // 글쓰기  POST /post   (헤더에 토큰 필요, FormData로 보냄)
 // content: 글, image: 사진 파일(없어도 됨)
-// 글 안의 #태그는 POST_TAG에 따로 저장해요.
+// 글 안의 #태그는 POST_TAG에 따로 저장.
 router.post("/", auth, upload.single("image"), async (req, res) => {
   const memberId = req.user.memberId;
   const content = (req.body.content || "").trim();
@@ -117,7 +115,7 @@ router.post("/", auth, upload.single("image"), async (req, res) => {
   }
 
   try {
-    // RETURNING ... INTO: 방금 만들어진 POST_ID를 돌려받는다
+    // RETURNING ... INTO: 방금 만들어진 POST_ID를 돌려받음
     const result = await connection.execute(
       `INSERT INTO POST (MEMBER_ID, POST_TYPE, CONTENT, IMAGE_URL)
        VALUES (:memberId, 'NORMAL', :content, :imageUrl)

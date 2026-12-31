@@ -1,7 +1,7 @@
-// 토큰 검사 미들웨어: 로그인한 사람만 쓸 수 있는 API에 붙여요
+// 토큰 검사 미들웨어: 로그인한 사람만 쓸 수 있는 API에 붙임
 // 사용 예) router.get('/me', auth, async (req, res) => { ... })
 // 프론트가 보낸 헤더  Authorization: Bearer 토큰  을 확인해서
-// 맞으면 req.user 에 { memberId, handle, nickname, role } 을 넣어 준다.
+// 맞으면 req.user 에 { memberId, handle, nickname, role } 을 넣어 줌.
 const jwt = require('jsonwebtoken');
 
 function auth(req, res, next) {

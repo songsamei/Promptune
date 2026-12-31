@@ -12,8 +12,8 @@ import VolumeOffIcon from '@mui/icons-material/VolumeOff';
 import { serverUrl, fileUrl, formatTime, authHeader, PLAYER_HEIGHT } from '../utils';
 
 // 화면 아래에 늘 붙어 있는 플레이어
-// - 이전/다음: 곡을 고른 목록(피드나 차트) 안에서 움직여요
-// - 30초 이상 들으면 서버에 재생 기록을 한 번 보낸다 (차트에 반영)
+// - 이전/다음: 곡을 고른 목록(피드나 차트) 안에서 움직임
+// - 30초 이상 들으면 서버에 재생 기록을 한 번 보냄 (차트에 반영)
 // - 하트: 곡 하트 (SONG_LIKE)
 function PlayerBar({ song, hasPrev, hasNext, onPrev, onNext }) {
   const audioRef = useRef(null);
@@ -27,7 +27,7 @@ function PlayerBar({ song, hasPrev, hasNext, onPrev, onNext }) {
   const lastTimeRef = useRef(0);
   const sentRef = useRef(false);     // 이 곡의 재생 기록을 보냈는지
 
-  // 곡이 바뀌면 처음부터 재생하고, 하트 상태를 가져온다
+  // 곡이 바뀌면 처음부터 재생하고, 하트 상태를 가져옴
   useEffect(() => {
     if (!song) return;
     const audio = audioRef.current;

@@ -11,11 +11,12 @@ import TopBar from './components/TopBar';
 import SideMenu from './components/SideMenu';
 import RightPanel from './components/RightPanel';
 import PlayerBar from './components/PlayerBar';
+import SocialJoinPage from './pages/SocialJoinPage';
 
 function App() {
   const location = useLocation();
   const navigate = useNavigate();
-  const isAuthPage = location.pathname === '/' || location.pathname === '/join';
+  const isAuthPage = ['/', '/join', '/social-join'].includes(location.pathname);
   const token = localStorage.getItem('token');
 
   // 다크/라이트 모드: 고른 값을 localStorage에 저장해서 새로고침해도 유지
@@ -75,6 +76,7 @@ function App() {
           <Routes>
             <Route path="/" element={<LoginPage />} />
             <Route path="/join" element={<JoinPage />} />
+            <Route path="/social-join" element={<SocialJoinPage />} />
           </Routes>
         </Box>
       </ThemeProvider>
@@ -112,6 +114,7 @@ function App() {
               <Route path="/upload" element={<ComingSoonPage title="곡 업로드" />} />
               <Route path="/mypage" element={<ComingSoonPage title="내 프로필" />} />
               <Route path="*" element={<Navigate to="/feed" replace />} />
+              
             </Routes>
           </Box>
         </Box>

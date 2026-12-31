@@ -47,3 +47,8 @@ const AVATAR_COLORS = ['#7C5CFF', '#0E8F7E', '#C2570C', '#D61F69', '#2563EB', '#
 export function avatarColor(memberId) {
   return AVATAR_COLORS[(Number(memberId) || 0) % AVATAR_COLORS.length];
 }
+
+// 가입 규칙 (서버 auth.js, DB CHECK와 같게 맞춤)
+export const HANDLE_RULE = /^[A-Za-z0-9_]{3,20}$/;  // 영문 대소문자, 숫자, _ 3~20자
+export const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/; // 영문+숫자 8자 이상
+export const HANDLE_HELP = "영문, 숫자, _ 로 3~20자"; // 안내 문구도 한 곳에서 씀
