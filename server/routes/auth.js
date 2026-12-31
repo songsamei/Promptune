@@ -4,7 +4,9 @@ const router = express.Router();
 const bcrypt = require("bcrypt");
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
-const { authLimiter } = require('../middleware/rate-limit'); // 로그인 시도 횟수 제한
+const crypto = require('crypto'); // 랜덤 숫자
+const { authLimiter, mailLimiter } = require('../middleware/rate-limit'); // 시도 횟수 제한
+const { sendMail } = require('../utils/mailer'); // 메일 보내기
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 let connection;
@@ -18,6 +20,9 @@ const HANDLE_RULE = /^[A-Za-z0-9_]{3,20}$/;
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
 // 닉네임 규칙: 앞뒤 공백 빼고 1~30자
 const NICKNAME_MAX = 15;
+// 이메일 모양 규칙: 글자@글자.글자 (공백 없이)
+const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 
 
 // 없는 이메일로 로그인할 때도 비밀번호 비교를 한 번 하려고 만든 가짜 해시
@@ -36,13 +41,23 @@ function makeToken(member) {
 // 회원가입  POST /auth/join
 // body: { email, handle, password, nickname }
 router.post('/join', authLimiter, async (req, res) => {
-  const { handle, password, nickname } = req.body;
+  const { handle, password, nickname, emailToken } = req.body;
   // 앞뒤 공백을 지우고 소문자로 맞춤 (Test@A.com 과 test@a.com 을 같게)
   const email = (req.body.email || "").trim().toLowerCase();
 
   if (!email || !handle || !password || !nickname) {
     return res.status(400).json({ success: false, message: "이메일, 아이디, 비밀번호, 닉네임을 모두 입력해 주세요." });
   }
+  // 이메일 인증 토큰 확인
+  try {
+    const verified = jwt.verify(emailToken, process.env.JWT_KEY);
+    if (verified.purpose !== 'email-verify' || verified.email !== email) {
+      return res.status(400).json({ success: false, message: "이메일 인증을 먼저 해 주세요." });
+    }
+  } catch (error) {
+    return res.status(400).json({ success: false, message: "이메일 인증 시간이 지났어요. 다시 인증해 주세요." });
+  }
+  
   if (!HANDLE_RULE.test(handle)) {
     return res.status(400).json({ success: false, message: "아이디는 영문, 숫자, _ 로 3~20자만 쓸 수 있어요." });
   }
@@ -191,6 +206,122 @@ router.post('/google/join', async (req, res) => {
       return res.status(409).json({ success: false, message: "이미 쓰는 아이디나 닉네임이에요. 이 구글 이메일로 이메일 가입을 했다면 이메일로 로그인해 주세요." });
     }
     console.error('구글 가입 에러', error);
+    res.status(500).json({ success: false, message: "서버 오류가 났어요." });
+  }
+});
+
+
+router.post('/email/send', mailLimiter, async (req, res) => {
+  const email = (req.body.email || "").trim().toLowerCase();
+  if (!EMAIL_RULE.test(email) || email.length > 100) {
+    return res.status(400).json({ success: false, message: "이메일 형식을 확인해 주세요." });
+  }
+
+  try {
+    // 이미 가입한 이메일이면 보내지 않음
+    const exist = await connection.execute(
+      `SELECT COUNT(*) AS CNT FROM MEMBER WHERE EMAIL = :email`,
+      { email }
+    );
+    if (exist.rows[0].CNT > 0) {
+      return res.status(409).json({ success: false, message: "이미 가입된 이메일이에요." });
+    }
+
+    // 같은 이메일로 1분 안에 다시 요청하면 막음
+    const recent = await connection.execute(
+      `SELECT COUNT(*) AS CNT FROM EMAIL_VERIFY
+        WHERE EMAIL = :email AND CREATED_AT > SYSDATE - 1/1440`,
+      { email }
+    );
+    if (recent.rows[0].CNT > 0) {
+      return res.status(429).json({ success: false, message: "1분 뒤에 다시 받을 수 있어요." });
+    }
+
+    // 6자리 번호 만듦 (000000~999999), Math.random보다 예측하기 어려운 crypto 씀
+    const code = crypto.randomInt(0, 1000000).toString().padStart(6, '0');
+    // 번호는 그대로 저장하지 않고 해시해서 저장함
+    const codeHash = await bcrypt.hash(code, 10);
+
+    // 이 이메일 줄이 있으면 새 번호로 덮어쓰고, 없으면 새로 넣음 (MERGE)
+    await connection.execute(
+      `MERGE INTO EMAIL_VERIFY v
+       USING (SELECT :email AS email FROM dual) s
+          ON (v.email = s.email)
+        WHEN MATCHED THEN UPDATE SET
+             code_hash = :codeHash, expires_at = SYSDATE + 5/1440,
+             fail_count = 0, verified_at = NULL, created_at = SYSDATE
+        WHEN NOT MATCHED THEN INSERT (email, code_hash, expires_at)
+             VALUES (:email, :codeHash, SYSDATE + 5/1440)`,
+      { email, codeHash },
+      { autoCommit: true }
+    );
+
+    await sendMail(
+      email,
+      "[Promptune] 이메일 인증번호",
+      `인증번호: ${code}\n\n5분 안에 입력해 주세요.\n직접 요청하지 않았다면 이 메일은 무시해 주세요.`
+    );
+    res.json({ success: true, message: "인증번호를 보냈어요. 메일함을 확인해 주세요." });
+  } catch (error) {
+    console.error('인증 메일 에러', error);
+    res.status(500).json({ success: false, message: "메일을 보내지 못했어요. 잠시 뒤 다시 해 주세요." });
+  }
+});
+
+
+router.post('/email/verify', authLimiter, async (req, res) => {
+  const email = (req.body.email || "").trim().toLowerCase();
+  const code = (req.body.code || "").trim();
+
+  try {
+    const result = await connection.execute(
+      `SELECT CODE_HASH, FAIL_COUNT,
+              CASE WHEN EXPIRES_AT < SYSDATE THEN 'Y' ELSE 'N' END AS EXPIRED
+         FROM EMAIL_VERIFY
+        WHERE EMAIL = :email`,
+      { email }
+    );
+    const row = result.rows[0];
+
+    if (!row) {
+      return res.status(400).json({ success: false, message: "인증번호를 먼저 받아 주세요." });
+    }
+    if (row.EXPIRED === 'Y') {
+      return res.status(400).json({ success: false, message: "시간이 지났어요. 인증번호를 다시 받아 주세요." });
+    }
+    // 5번 틀리면 이 번호는 더 못 씀 (6자리를 하나씩 다 넣어 보는 공격 막음)
+    if (row.FAIL_COUNT >= 5) {
+      return res.status(429).json({ success: false, message: "5번 틀렸어요. 인증번호를 다시 받아 주세요." });
+    }
+
+    const match = await bcrypt.compare(code, row.CODE_HASH);
+    if (!match) {
+      // 틀린 횟수 +1 저장함
+      await connection.execute(
+        `UPDATE EMAIL_VERIFY SET FAIL_COUNT = FAIL_COUNT + 1 WHERE EMAIL = :email`,
+        { email },
+        { autoCommit: true }
+      );
+      const left = 5 - (row.FAIL_COUNT + 1);
+      return res.status(400).json({ success: false, message: `인증번호가 맞지 않아요. (남은 횟수 ${left}번)` });
+    }
+
+    // 맞으면 인증 시간 기록함
+    await connection.execute(
+      `UPDATE EMAIL_VERIFY SET VERIFIED_AT = SYSDATE WHERE EMAIL = :email`,
+      { email },
+      { autoCommit: true }
+    );
+
+    // 가입할 때 같이 보낼 30분짜리 인증 토큰 (어떤 이메일을 인증했는지 담음)
+    const emailToken = jwt.sign(
+      { email, purpose: 'email-verify' },
+      process.env.JWT_KEY,
+      { expiresIn: '30m' }
+    );
+    res.json({ success: true, message: "이메일 인증이 끝났어요!", emailToken });
+  } catch (error) {
+    console.error('인증번호 확인 에러', error);
     res.status(500).json({ success: false, message: "서버 오류가 났어요." });
   }
 });
