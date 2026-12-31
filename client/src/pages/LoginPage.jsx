@@ -4,6 +4,7 @@ import { Link as RouterLink, useNavigate } from 'react-router';
 import { serverUrl } from '../utils';
 import Logo from '../components/Logo';
 import { GoogleLogin } from '@react-oauth/google'; // 구글이 만들어 둔 로그인 버튼
+import useDuplicateCheck from '../hooks/useDuplicateCheck';
 
 function LoginPage() {
   const [email, setEmail] = useState('');

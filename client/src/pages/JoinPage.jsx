@@ -3,6 +3,7 @@ import Logo from '../components/Logo';
 import { useEffect, useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
 import { serverUrl, handleMessage, passwordMessage, password2Message, nicknameMessage, NICKNAME_MAX } from '../utils';
+import useDuplicateCheck from '../hooks/useDuplicateCheck';
 
 // 이메일 모양 규칙 (서버와 같음)
 const EMAIL_RULE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -30,11 +31,23 @@ function JoinPage() {
   }, [leftSec]);
 
   // 칠 때마다 칸 밑 안내 문구를 새로 정함
-  const handleMsg = handleMessage(handle);
+  const handleShape = handleMessage(handle);
   const pwMsg = passwordMessage(password);
   const pw2Msg = password2Message(password, password2);
-  const nickMsg = nicknameMessage(nickname);
+  const nickShape = nicknameMessage(nickname);
   const verified = emailToken !== ''; // 인증 끝났는지
+  const handleDup = useDuplicateCheck('handle', handle, handle !== '' && !handleShape.error);
+  const nickDup = useDuplicateCheck('nickname', nickname, nickname.trim() !== '' && !nickShape.error);
+
+  // 칸 밑에 보여 줄 최종 문구 정함 (중복이면 빨간색)
+  const handleMsg = handleDup === 'taken' ? { text: '이미 쓰는 아이디예요', error: true }
+    : handleDup === 'checking' ? { text: '확인 중...', error: false }
+    : handleDup === 'available' ? { text: '사용할 수 있는 아이디예요', error: false }
+    : handleShape;
+  const nickMsg = nickDup === 'taken' ? { text: '이미 쓰는 닉네임이에요', error: true }
+    : nickDup === 'checking' ? { text: '확인 중...', error: false }
+    : nickDup === 'available' ? { text: '사용할 수 있는 닉네임이에요', error: false }
+    : nickShape;
 
   // 이메일을 바꾸면 인증을 처음부터 다시 하게 함
   const changeEmail = (value) => {

@@ -19,5 +19,14 @@ const mailLimiter = rateLimit({
   message: { success: false, message: "인증 메일을 너무 많이 요청했어요. 15분 뒤에 다시 해 주세요." },
 });
 
-// 다 만든 다음에 맨 마지막에 내보냄
-module.exports = { authLimiter, mailLimiter };
+// 중복 확인용
+const checkLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { success: false, message: "잠시 뒤에 다시 확인해 주세요." },
+});
+
+
+module.exports = { authLimiter, mailLimiter, checkLimiter };

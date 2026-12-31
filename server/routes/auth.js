@@ -5,7 +5,7 @@ const bcrypt = require("bcrypt");
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
 const crypto = require('crypto'); // 랜덤 숫자
-const { authLimiter, mailLimiter } = require('../middleware/rate-limit'); // 시도 횟수 제한
+const { authLimiter, mailLimiter, checkLimiter } = require('../middleware/rate-limit'); // 시도 횟수 제한
 const { sendMail } = require('../utils/mailer'); // 메일 보내기
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
@@ -57,7 +57,7 @@ router.post('/join', authLimiter, async (req, res) => {
   } catch (error) {
     return res.status(400).json({ success: false, message: "이메일 인증 시간이 지났어요. 다시 인증해 주세요." });
   }
-  
+
   if (!HANDLE_RULE.test(handle)) {
     return res.status(400).json({ success: false, message: "아이디는 영문, 숫자, _ 로 3~20자만 쓸 수 있어요." });
   }
@@ -325,5 +325,34 @@ router.post('/email/verify', authLimiter, async (req, res) => {
     res.status(500).json({ success: false, message: "서버 오류가 났어요." });
   }
 });
+
+// 아이디·닉네임 중복 확인
+// 이메일은 확인 안 해 줌 (가입 여부를 숨기려고)
+router.get('/check', checkLimiter, async (req, res) => {
+  const type = req.query.type;
+  const value = (req.query.value || "").trim();
+
+  let sql;
+  if (type === 'handle') {
+    sql = `SELECT COUNT(*) AS CNT FROM MEMBER WHERE LOWER(HANDLE) = LOWER(:value)`;
+  } else if (type === 'nickname') {
+    sql = `SELECT COUNT(*) AS CNT FROM MEMBER WHERE NICKNAME = :value`;
+  } else {
+    return res.status(400).json({ success: false, message: "확인할 수 없는 항목이에요." });
+  }
+  if (!value) {
+    return res.status(400).json({ success: false, message: "값을 입력해 주세요." });
+  }
+
+  try {
+    const result = await connection.execute(sql, { value });
+    res.json({ success: true, available: result.rows[0].CNT === 0 });
+  } catch (error) {
+    console.error('중복 확인 에러', error);
+    res.status(500).json({ success: false, message: "서버 오류가 났어요." });
+  }
+});
+
+
 
 module.exports = router;
