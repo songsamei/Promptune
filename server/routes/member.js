@@ -14,6 +14,7 @@ router.get('/me', auth, async (req, res) => {
   try {
     const result = await connection.execute(
       `SELECT M.MEMBER_ID, M.EMAIL, M.HANDLE, M.NICKNAME, M.PROFILE_IMG, M.BIO, M.ROLE, M.CREATED_AT,
+              M.EMAIL_PUBLIC, M.EMAIL_NOTIFY, M.PROVIDER,
               (SELECT COUNT(*) FROM FOLLOW F WHERE F.FOLLOWING_ID = M.MEMBER_ID) AS FOLLOWER_CNT,
               (SELECT COUNT(*) FROM FOLLOW F WHERE F.FOLLOWER_ID = M.MEMBER_ID) AS FOLLOWING_CNT,
               (SELECT COUNT(*) FROM SONG S WHERE S.MEMBER_ID = M.MEMBER_ID AND S.DELETED_AT IS NULL) AS SONG_CNT,
@@ -103,10 +104,10 @@ router.delete('/me', auth, authLimiter, async (req, res) => {
           message: "비밀번호가 맞지 않아요."
         });
       }
-    }else if (req.body.confirmText !== '탈퇴'){
+    } else if (req.body.confirmText !== '탈퇴') {
       return res.status(400).json({
-        success : false,
-        message : "확인 칸에 '탈퇴'라고 입력해 주세요."
+        success: false,
+        message: "확인 칸에 '탈퇴'라고 입력해 주세요."
       });
     }
 
@@ -123,11 +124,11 @@ router.delete('/me', auth, authLimiter, async (req, res) => {
       WHERE MEMBER_ID = :memberId
       `,
       { memberId },
-      { autoCommit:true }
+      { autoCommit: true }
     );
     res.json({
-      success : true,
-      message : "탈퇴 되었습니다. 그동안 고마웠어요."
+      success: true,
+      message: "탈퇴 되었습니다. 그동안 고마웠어요."
     })
   } catch (error) {
     console.error('회원탈퇴 에러', error);

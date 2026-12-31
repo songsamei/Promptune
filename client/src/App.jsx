@@ -12,6 +12,7 @@ import SideMenu from './components/SideMenu';
 import RightPanel from './components/RightPanel';
 import PlayerBar from './components/PlayerBar';
 import SocialJoinPage from './pages/SocialJoinPage';
+import MyPage from './pages/MyPage';
 
 function App() {
   const location = useLocation();
@@ -50,6 +51,16 @@ function App() {
     localStorage.removeItem('token');
     setMe(null);
     navigate('/');
+  };
+
+  const loadMe = () => {
+    fetch(`${serverUrl}/member/me`, {
+      headers: authHeader()
+    })
+      .then(res => res.json())
+      .then(data => {
+        if (data.success) setMe(data.info);
+      });
   };
 
   useEffect(() => {
@@ -112,9 +123,9 @@ function App() {
               <Route path="/messages" element={<ComingSoonPage title="메시지" />} />
               <Route path="/notifications" element={<ComingSoonPage title="알림" />} />
               <Route path="/upload" element={<ComingSoonPage title="곡 업로드" />} />
-              <Route path="/mypage" element={<ComingSoonPage title="내 프로필" />} />
+              <Route path="/mypage" element={<MyPage me={me} onSaved={loadMe} onWithdrawn={logout} />} />
               <Route path="*" element={<Navigate to="/feed" replace />} />
-              
+
             </Routes>
           </Box>
         </Box>
