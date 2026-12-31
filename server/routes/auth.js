@@ -4,6 +4,7 @@ const router = express.Router();
 const bcrypt = require("bcrypt");
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
+const { authLimiter } = require('../middleware/rate-limit'); // 로그인 시도 횟수 제한
 const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 let connection;
@@ -11,10 +12,13 @@ router.setConnection = (conn) => {
   connection = conn;
 };
 
-// @아이디 규칙: 영문 대소문자, 숫자, _ 로 3~20자 (DB의 CHECK 제약과 같음)
+// @아이디 규칙: 영문 대소문자, 숫자, _ 로 3~20자
 const HANDLE_RULE = /^[A-Za-z0-9_]{3,20}$/;
 // 비밀번호 규칙: 8자 이상, 영문과 숫자를 하나씩은 포함
 const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/;
+// 닉네임 규칙: 앞뒤 공백 빼고 1~30자
+const NICKNAME_MAX = 15;
+
 
 // 없는 이메일로 로그인할 때도 비밀번호 비교를 한 번 하려고 만든 가짜 해시
 // (비교를 건너뛰면 응답이 빨라져서, 걸린 시간으로 가입 여부를 알아낼 수 있음)
@@ -31,7 +35,7 @@ function makeToken(member) {
 
 // 회원가입  POST /auth/join
 // body: { email, handle, password, nickname }
-router.post('/join', async (req, res) => {
+router.post('/join', authLimiter, async (req, res) => {
   const { handle, password, nickname } = req.body;
   // 앞뒤 공백을 지우고 소문자로 맞춤 (Test@A.com 과 test@a.com 을 같게)
   const email = (req.body.email || "").trim().toLowerCase();
@@ -40,7 +44,10 @@ router.post('/join', async (req, res) => {
     return res.status(400).json({ success: false, message: "이메일, 아이디, 비밀번호, 닉네임을 모두 입력해 주세요." });
   }
   if (!HANDLE_RULE.test(handle)) {
-    return res.status(400).json({ success: false, message: "아이디는 영문 소문자, 숫자, _ 로 3~20자만 쓸 수 있어요." });
+    return res.status(400).json({ success: false, message: "아이디는 영문, 숫자, _ 로 3~20자만 쓸 수 있어요." });
+  }
+  if (nickname.trim().length === 0 || nickname.trim().length > NICKNAME_MAX) {
+    return res.status(400).json({ success: false, message: `닉네임은 1~${NICKNAME_MAX}자로 해 주세요.` });
   }
   if (!PASSWORD_RULE.test(password)) {
     return res.status(400).json({ success: false, message: "비밀번호는 영문과 숫자를 섞어 8자 이상으로 해 주세요." });
@@ -48,7 +55,7 @@ router.post('/join', async (req, res) => {
 
   try {
     const hashPwd = await bcrypt.hash(password, Number(process.env.HASH_ROUND));
-    // :email 처럼 쓰는 걸 "바인드 변수"라고 해요. SQL 인젝션을 막아 줌
+    // :email 처럼 쓰는 걸 "바인드 변수"라고 함. SQL 인젝션을 막아 줌
     await connection.execute(
       `INSERT INTO MEMBER (EMAIL, HANDLE, PASSWORD, NICKNAME) VALUES (:email, :handle, :hashPwd, :nickname)`,
       { email, handle, hashPwd, nickname: nickname.trim() },
@@ -64,7 +71,7 @@ router.post('/join', async (req, res) => {
   }
 });
 
-router.post('/login', async (req, res) => {
+router.post('/login', authLimiter, async (req, res) => {
   const email = (req.body.email || "").trim().toLowerCase();
   const password = req.body.password || "";
 
@@ -103,7 +110,7 @@ router.post('/login', async (req, res) => {
 });
 
 
-router.post('/google', async (req, res) => {
+router.post('/google', authLimiter, async (req, res) => {
   try {
     // 1) 확인증이 진짜 구글 것인지, 우리 앱용이 맞는지 검사
     const ticket = await googleClient.verifyIdToken({
@@ -144,8 +151,7 @@ router.post('/google', async (req, res) => {
   }
 });
 
-// 구글 회원가입 마무리  POST /auth/google/join
-// body: { signupToken, handle, nickname }
+
 router.post('/google/join', async (req, res) => {
   const { signupToken, handle, nickname } = req.body;
 
@@ -159,7 +165,10 @@ router.post('/google/join', async (req, res) => {
     return res.status(400).json({ success: false, message: "아이디와 닉네임을 입력해 주세요." });
   }
   if (!HANDLE_RULE.test(handle)) {
-    return res.status(400).json({ success: false, message: "아이디는 영문 소문자, 숫자, _ 로 3~20자만 쓸 수 있어요." });
+    return res.status(400).json({ success: false, message: "아이디는 영문, 숫자, _ 로 3~20자만 쓸 수 있어요." });
+  }
+  if (nickname.trim().length === 0 || nickname.trim().length > NICKNAME_MAX) {
+    return res.status(400).json({ success: false, message: `닉네임은 1~${NICKNAME_MAX}자로 해 주세요.` });
   }
 
   try {

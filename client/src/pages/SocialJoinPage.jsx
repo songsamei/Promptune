@@ -1,7 +1,7 @@
 import { Card, TextField, Button, Container, Typography, Stack, InputAdornment } from '@mui/material';
 import { useState } from 'react';
 import { useLocation, useNavigate, Navigate } from 'react-router';
-import { serverUrl, HANDLE_RULE, HANDLE_HELP } from '../utils';
+import { serverUrl, handleMessage, nicknameMessage, NICKNAME_MAX } from '../utils';
 
 function SocialJoinPage() {
   const location = useLocation();
@@ -12,16 +12,20 @@ function SocialJoinPage() {
   const [handle, setHandle] = useState('');
   const [nickname, setNickname] = useState(suggestName || ''); // 구글 이름을 기본값으로 넣어 둠
 
+  // 칠 때마다 칸 밑 안내 문구를 새로 정함 (가입 화면과 같은 함수 씀)
+  const handleMsg = handleMessage(handle);
+  const nickMsg = nicknameMessage(nickname);
+
   // 주소를 직접 쳐서 들어오면 토큰이 없으니 로그인으로 돌려보냄
   if (!signupToken) return <Navigate to="/" replace />;
 
   const join = () => {
-    if (!handle || !nickname) {
-      alert("아이디와 닉네임을 입력해 주세요.");
+    if (!handle || !nickname.trim()) {
+      alert("모든 칸을 입력해 주세요.");
       return;
     }
-    if (!HANDLE_RULE.test(handle)) {
-      alert(`아이디는 ${HANDLE_HELP}만 쓸 수 있어요.`); // 서버 가기 전에 먼저 걸러 줌
+    if (handleMsg.error || nickMsg.error) {
+      alert("빨간 글씨가 있는 칸을 확인해 주세요.");
       return;
     }
 
@@ -39,7 +43,7 @@ function SocialJoinPage() {
           alert(data.message);
         }
       })
-      .catch(() => alert("서버에 연결하지 못했어요."));
+      .catch(() => alert("서버에 연결하지 못했어요. 서버가 켜져 있는지 확인해 주세요."));
   };
 
   return (
@@ -55,9 +59,9 @@ function SocialJoinPage() {
             onChange={e => setHandle(e.target.value.replace(/@/g, ''))} // @를 직접 쳐도 빼고 저장함
             label="아이디" fullWidth
             slotProps={{ input: { startAdornment: <InputAdornment position="start">@</InputAdornment> } }} // 맨 앞에 @ 고정함
-            error={handle !== '' && !HANDLE_RULE.test(handle)} // 규칙에 안 맞으면 빨간불 켬
-            helperText={HANDLE_HELP} />
-          <TextField value={nickname} onChange={e => setNickname(e.target.value)} label="닉네임" fullWidth />
+            error={handleMsg.error} helperText={handleMsg.text} />
+          <TextField value={nickname} slotProps={{input: { startAdornment: <InputAdornment position="start">@</InputAdornment> }, htmlInput: { maxLength: NICKNAME_MAX } }} onChange={e => setNickname(e.target.value)} label="닉네임" fullWidth
+            error={nickMsg.error} helperText={nickMsg.text} />
 
           <Button variant="contained" size="large" fullWidth onClick={join}>시작하기</Button>
         </Stack>

@@ -8,10 +8,20 @@ const authRouter = require("./routes/auth");
 const memberRouter = require("./routes/member");
 const songRouter = require("./routes/song");
 const postRouter = require("./routes/post");
+const helmet = require('helmet'); // 보안 헤더를 한 번에 붙여 주는 라이브러리
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+// 보안 헤더 붙임
+// 화면(5173)이 서버(3000)의 사진·음원을 불러와야 해서 그것만 다른 주소에도 허용함
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+}));
+// 우리 화면 주소에서 온 요청만 받음 (다른 사이트가 우리 API를 몰래 못 쓰게 막음)
+app.use(cors({
+  origin: process.env.CLIENT_URL,
+}));
+// JSON 요청은 1MB까지만 받음 (엄청 큰 데이터를 보내 서버를 멈추게 하는 공격 막음)
+app.use(express.json({ limit: '1mb' }));
 
 // 사진·음원을 저장할 폴더가 없으면 만든다
 ["post", "audio", "cover"].forEach(folder => {

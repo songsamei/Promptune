@@ -48,7 +48,38 @@ export function avatarColor(memberId) {
   return AVATAR_COLORS[(Number(memberId) || 0) % AVATAR_COLORS.length];
 }
 
-// 가입 규칙 (서버 auth.js, DB CHECK와 같게 맞춤)
+// 가입 규칙
 export const HANDLE_RULE = /^[A-Za-z0-9_]{3,20}$/;  // 영문 대소문자, 숫자, _ 3~20자
 export const PASSWORD_RULE = /^(?=.*[A-Za-z])(?=.*\d).{8,}$/; // 영문+숫자 8자 이상
+export const NICKNAME_MAX = 15; // 닉네임 최대 길이 (DB 칸 크기와 같음)
 export const HANDLE_HELP = "영문, 숫자, _ 로 3~20자"; // 안내 문구도 한 곳에서 씀
+
+// 아이디 안내
+export function handleMessage(handle) {
+  if (handle === '') return { text: HANDLE_HELP, error: false };
+  if (handle.length < 3) return { text: `${3 - handle.length}자 더 입력해 주세요`, error: true };
+  if (!HANDLE_RULE.test(handle)) return { text: `${HANDLE_HELP}만 쓸 수 있어요`, error: true };
+  return { text: '사용할 수 있는 모양이에요', error: false };
+}
+
+// 비밀번호 안내
+export function passwordMessage(password) {
+  if (password === '') return { text: '영문과 숫자를 섞어 8자 이상', error: false };
+  if (password.length < 8) return { text: `${8 - password.length}자 더 입력해 주세요`, error: true };
+  if (!PASSWORD_RULE.test(password)) return { text: '영문과 숫자를 둘 다 넣어 주세요', error: true };
+  return { text: '좋아요!', error: false };
+}
+
+// 비밀번호 확인 안내
+export function password2Message(password, password2) {
+  if (password2 === '') return { text: ' ', error: false }; // 빈 줄을 둬서 칸이 들썩이지 않게 함
+  if (password !== password2) return { text: '비밀번호가 서로 달라요', error: true };
+  return { text: '비밀번호가 같아요', error: false };
+}
+
+// 닉네임 안내
+export function nicknameMessage(nickname) {
+  const len = nickname.trim().length;
+  if (len > NICKNAME_MAX) return { text: `${NICKNAME_MAX}자까지 쓸 수 있어요 (지금 ${len}자)`, error: true };
+  return { text: `${len}/${NICKNAME_MAX}자`, error: false }; // 몇 자 썼는지 보여 줌
+}

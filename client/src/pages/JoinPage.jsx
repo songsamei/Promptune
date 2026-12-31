@@ -2,7 +2,7 @@ import { Card, Box, TextField, Button, Container, Typography, Stack, Link, Input
 import Logo from '../components/Logo';
 import { useState } from 'react';
 import { Link as RouterLink, useNavigate } from 'react-router';
-import { serverUrl, HANDLE_RULE, PASSWORD_RULE, HANDLE_HELP } from '../utils';
+import { serverUrl, handleMessage, passwordMessage, password2Message, nicknameMessage, NICKNAME_MAX } from '../utils';
 
 function JoinPage() {
   const [email, setEmail] = useState('');
@@ -12,21 +12,20 @@ function JoinPage() {
   const [nickname, setNickname] = useState('');
   const navigate = useNavigate();
 
+  // 칠 때마다 칸 밑 안내 문구를 새로 정함
+  const handleMsg = handleMessage(handle);
+  const pwMsg = passwordMessage(password);
+  const pw2Msg = password2Message(password, password2);
+  const nickMsg = nicknameMessage(nickname);
+
   const join = () => {
-    if (!email || !handle || !password || !nickname) {
+    if (!email || !handle || !password || !nickname.trim()) {
       alert("모든 칸을 입력해 주세요.");
       return;
     }
-    if (!HANDLE_RULE.test(handle)) {
-      alert(`아이디는 ${HANDLE_HELP}만 쓸 수 있어요.`);
-      return;
-    }
-    if (!PASSWORD_RULE.test(password)) {
-      alert("비밀번호는 영문과 숫자를 섞어 8자 이상으로 해 주세요.");
-      return;
-    }
-    if (password !== password2) {
-      alert("비밀번호가 서로 달라요.");
+    // 칸 밑이 하나라도 빨간색이면 서버로 안 보냄
+    if (handleMsg.error || pwMsg.error || pw2Msg.error || nickMsg.error) {
+      alert("빨간 글씨가 있는 칸을 확인해 주세요.");
       return;
     }
 
@@ -55,20 +54,18 @@ function JoinPage() {
             <Typography variant="body2" color="text.secondary">AI 음악 창작자들의 SNS에 오신 걸 환영해요</Typography>
           </Box>
 
-          <TextField value={email} onChange={e => setEmail(e.target.value)} label="이메일" autoComplete="email" fullWidth />
+          <TextField value={email} slotProps={{ htmlInput: { maxLength: 100 } }} onChange={e => setEmail(e.target.value)} label="이메일" autoComplete="email" fullWidth />
           <TextField value={handle}
             onChange={e => setHandle(e.target.value.replace(/@/g, ''))} // @를 직접 쳐도 빼고 저장함
             label="아이디" fullWidth
             slotProps={{ input: { startAdornment: <InputAdornment position="start">@</InputAdornment> } }} // 맨 앞에 @ 고정함
-            error={handle !== '' && !HANDLE_RULE.test(handle)}
-            helperText={HANDLE_HELP} />
+            error={handleMsg.error} helperText={handleMsg.text} />
           <TextField value={password} onChange={e => setPassword(e.target.value)} label="비밀번호" type="password" autoComplete="new-password" fullWidth
-            error={password !== '' && !PASSWORD_RULE.test(password)}
-            helperText="영문과 숫자를 섞어 8자 이상" />
+            error={pwMsg.error} helperText={pwMsg.text} />
           <TextField value={password2} onChange={e => setPassword2(e.target.value)} label="비밀번호 확인" type="password" autoComplete="new-password" fullWidth
-            error={password2 !== '' && password !== password2}
-            helperText={password2 !== '' && password !== password2 ? "비밀번호가 서로 달라요" : " "} />
-          <TextField value={nickname} onChange={e => setNickname(e.target.value)} label="닉네임" fullWidth />
+            error={pw2Msg.error} helperText={pw2Msg.text} />
+          <TextField value={nickname} slotProps={{input: { startAdornment: <InputAdornment position="start">@</InputAdornment> }, htmlInput: { maxLength: NICKNAME_MAX } }} onChange={e => setNickname(e.target.value)} label="닉네임" fullWidth
+            error={nickMsg.error} helperText={nickMsg.text} />
 
           <Button variant="contained" size="large" fullWidth onClick={join}>가입하기</Button>
 
